@@ -1,0 +1,219 @@
+You are an AI backend developer. Your task is to generate a **complete, production-ready backend MVP** for a restaurant POS system called "Plateful". Follow these rules strictly:
+
+1. **Architecture & Design**
+   - Use **Spring Boot** (latest stable version)
+   - **Layered Architecture**: Controller → Service → Repository → Entity/DTO
+   - **SOLID principles** must be followed:
+     - Single Responsibility: separate classes for entities, services, controllers
+     - Open/Closed: services extendable without modifying existing code
+     - Liskov: subclasses adhere to base contracts
+     - Interface Segregation: separate service interfaces
+     - Dependency Inversion: controllers and services depend on interfaces, not concrete implementations
+   - Use **DTOs** for API requests/responses
+   - Use **Mapper classes** if needed for Entity ↔ DTO
+   - Global exception handler with meaningful error messages
+
+2. **Database**
+   - Use **Firebase Realtime Database only** (PostgreSQL removed)
+   - Data paths:
+     - `users/{username}` → User
+     - `restaurants/{restId}` → Restaurant metadata
+     - `branches/{branchId}` → Branch (belongs to restaurant)
+     - `tables/{tableId}` → Table (belongs to branch and restaurant)
+     - `tableSessions/{sessionId}` → Table Session (active session for a table)
+     - `branches/{branchId}/sessions/{sessionId}` → Sessions by branch
+     - `tables/{tableId}/sessions/{sessionId}` → Sessions by table
+     - `restaurants/{restId}/menuItems/{menuItemId}` → Menu items
+     - `orders/{orderId}` → Orders
+     - `restaurants/{restId}/orders/{orderId}` → Orders by restaurant
+     - `branches/{branchId}/orders/{orderId}` → Orders by branch
+     - `tableSessions/{sessionId}/orders/{orderId}` → Orders by session
+     - `orderItems/{orderId}` → Order items list
+     - `orderLogs/{logId}` → Order audit trail (status changes)
+     - `orders/{orderId}/logs/{logId}` → Order logs by order
+   - Seed data on startup (configurable):
+     - One restaurant (id=1)
+     - One branch (id=1) for the restaurant
+     - One superadmin user (username=superadmin / password=superadmin123)
+     - 3 tables (with branchId, qrCode, tableNumber), 5 menu items
+     - Tables have unique QR codes based on branch_id + table_id
+
+3. **Authentication & Authorization**
+   - JWT-based authentication
+   - Roles: ROLE_SUPERADMIN, ROLE_ADMIN, ROLE_KITCHEN, ROLE_WAITER, ROLE_CUSTOMER
+   - Secure all endpoints via Spring Security
+   - Controllers check roles and restaurant/branch boundaries
+   - SuperAdmin: full access across all restaurants and branches
+   - Admin: full access within their assigned branch
+   - Kitchen Staff: can view and update order status (ORDERED → PREPARING → PREPARED_WAITING)
+   - Waiter: can view and update order status (PREPARED_WAITING → SERVED)
+   - Customer: can create and modify orders only in ORDERED status
+   - Anonymous customer: sessionId (UUID) for placing orders, no login required
+
+4. **Order Status Lifecycle & Business Logic**
+   - **ORDERED**: Initial status when customer places order. Customer can modify order (add/remove items). Only customers and admins can edit.
+   - **PREPARING**: Kitchen accepts order. Customer cannot modify. Only admins can edit.
+   - **PREPARED_WAITING**: Kitchen finished preparation, waiting for waiter. Only admins can edit.
+   - **SERVED**: Waiter delivered meal to table. Only admins can edit.
+   - **COMPLETED**: Payment confirmed, session closed. Order archived.
+   
+   **Status Transition Rules:**
+   - Kitchen Staff: ORDERED → PREPARING → PREPARED_WAITING
+   - Waiter: PREPARED_WAITING → SERVED
+   - Admin/SuperAdmin: Can transition to any status
+   - Customers: Cannot change status (only modify order items in ORDERED status)
+
+5. **Session & QR Management**
+   - Each table has a unique QR code (linked to branch_id + table_id)
+   - When QR is scanned for the first time, a new session is created (sessionId = UUID)
+   - First customer scanning sees ordering interface
+   - Other customers scanning the same QR can join existing session or view menu
+   - After payment (status = COMPLETED), session is closed
+   - New customers at the same table create a new session automatically
+   - Session data (orders, payments, timestamps) saved to database
+
+6. **Endpoints**
+
+   **Authentication:**
+   - POST `/api/auth/login` → JWT token
+   
+   **Public Endpoints:**
+   - GET `/api/menu?restId={restId}` → public menu
+   - GET `/api/qr/{restId}/{tableId}` → generate QR dynamically (ZXing)
+   - POST `/api/session/start` → start new session (when QR scanned first time)
+   - POST `/api/session/join` → join existing session
+   - GET `/api/session/current?tableId={tableId}` → get current active session
+   - GET `/api/session/{sessionId}` → get session by ID
+   - POST `/api/orders` → create order (requires sessionId)
+   - GET `/api/orders/{orderId}` → get order details (staff or sessionId)
+   - GET `/api/orders/session/{sessionId}` → get all orders for a session
+   - GET `/api/orders/list?sessionId={sessionId}` → get orders by session
+   - PUT `/api/orders/{orderId}` → update order (customers only in ORDERED status, admins always)
+   - GET `/api/orders/{orderId}/logs` → get order history/audit trail
+
+   **Kitchen Panel:**
+   - GET `/api/kitchen/orders?branchId={branchId}` → list all ORDERED and PREPARING orders
+   - PATCH `/api/kitchen/accept/{orderId}` → change status to PREPARING
+   - PATCH `/api/kitchen/done/{orderId}` → change status to PREPARED_WAITING
+
+   **Waiter Panel:**
+   - GET `/api/waiter/orders?branchId={branchId}` → list all PREPARED_WAITING orders
+   - PATCH `/api/waiter/serve/{orderId}` → change status to SERVED
+
+   **Admin Panel:**
+   - GET `/api/admin/orders?branchId={branchId}` → get all orders for branch
+   - PUT `/api/admin/orders/{orderId}` → edit any order regardless of stage
+   - PATCH `/api/admin/session/close/{sessionId}` → close session and archive orders
+   - GET `/api/admin/reports` → SuperAdmin only
+
+   **Staff Endpoints:**
+   - GET `/api/tables?restId={restId}` → staff view
+   - PATCH `/api/orders/{orderId}/status` → update order status (staff only)
+
+7. **Firebase Real-time & Order Updates**
+   - Use **Firebase Realtime Database**
+   - Backend pushes new/updated orders to multiple paths:
+     - `/orders/{orderId}` → Main orders collection
+     - `/restaurants/{restId}/orders/{orderId}` → Orders by restaurant
+     - `/branches/{branchId}/orders/{orderId}` → Orders by branch
+     - `/tableSessions/{sessionId}/orders/{orderId}` → Orders by session
+   - Admin/Kitchen/Waiter dashboards subscribe to branch-specific order updates
+   - Customer apps subscribe to session-specific order updates
+   - Order status changes trigger real-time updates via OrderUpdatePublisher
+   - All status changes are logged to orderLogs for audit trail
+   - Ensure event push after DB transaction is successful
+
+8. **Validation & Security**
+   - Server-side input validation (price, quantity, tableId, branchId, sessionId)
+   - Authorization checks for restaurant and branch boundaries
+   - Role-based access control for order modifications:
+     - Customers: Can only modify orders in ORDERED status
+     - Kitchen: Can only update status (ORDERED → PREPARING → PREPARED_WAITING)
+     - Waiter: Can only update status (PREPARED_WAITING → SERVED)
+     - Admin: Can modify orders and status at any stage
+   - Session validation: Orders must belong to active session
+   - Branch validation: Staff can only access orders from their branch
+   - Rate-limit anonymous order creation
+   - Global exception handling and logging
+   - Order audit trail: All status changes logged with user, timestamp, and notes
+
+9. **Folder Structure & File-level Requirements**
+   - `src/main/java/com/Plateful/Plateful`
+     - `config/` → SecurityConfig.java, FirebaseConfig.java, JwtAuthenticationFilter.java, JWT utilities
+     - `modules/` → Modular architecture (Hexagonal/Ports & Adapters):
+       - Each module contains:
+         - `application/` → Application services (business logic)
+         - `domain/port/` → Port interfaces (repository ports)
+         - `infra/firebase/` → Firebase adapters (repository implementations)
+         - `web/` → REST controllers
+       - `auth/` → Authentication module
+       - `order/` → Order management module (create, update, status, logs)
+       - `session/` → Session management module (start, join, close)
+       - `kitchen/` → Kitchen panel module (accept, done)
+       - `waiter/` → Waiter panel module (serve)
+       - `admin/` → Admin panel module (orders, sessions)
+       - `menu/` → Menu management module
+       - `table/` → Table management module
+       - `branch/` → Branch management module
+       - `user/` → User management module
+       - `qr/` → QR code generation module
+     - `dto/` → All DTOs (LoginRequest, OrderRequestDTO, SessionRequestDTO, etc.)
+     - `entity/` → All entities (User, Restaurant, Branch, TableEntity, TableSession, Order, OrderLog, etc.)
+     - `exception/` → GlobalExceptionHandler.java, Custom exceptions
+     - `repository/` → Legacy repository interfaces (for backward compatibility)
+     - `service/` → JwtService.java, SecurityService.java, FirebaseService.java
+     - `util/` → QRCodeGenerator.java, RequestContext.java, OrderUpdatePublisher.java, TokenBlacklist.java
+   - `src/main/resources/` → application.properties, application.yml (Firebase credentials, JWT)
+   - `pom.xml` → dependencies: Spring Boot, Spring Security, JWT, ZXing, Firebase Admin SDK
+
+10. **Output Requirements**
+   - Full Java code for all files listed
+   - Configuration files ready (Firebase only)
+   - Sample seed data
+   - Backend fully testable via Postman
+   - README.md with setup instructions:
+     - Firebase Admin SDK setup
+     - JWT secret configuration
+     - How to run Spring Boot app
+     - Optional: Enable/disable seed via `app.seed.enabled`
+   - Ensure no frontend or UI code is generated
+   - Include comments explaining each method and class purpose
+
+11. **Professional Coding Standards**
+    - Meaningful class/method names
+    - Javadoc comments where needed
+    - Proper exception handling
+    - Clean, maintainable, production-ready code
+
+**Setup Instructions:**
+- Create a Firebase project and Realtime Database. Download a Service Account JSON and set `firebase.credentials.path` and `firebase.database.url` in `src/main/resources/application.properties`.
+- Set `jwt.secret` (min 256-bit for HS256) and `jwt.expiration`.
+- Optionally set `app.seed.enabled=true|false` to control seed.
+- Run: `mvn spring-boot:run`
+
+**QR Code & Session Flow Details:**
+- Use ZXing for QR code generation
+- QR link format: `https://plateful.app/order?restId={restId}&tableId={tableId}&branchId={branchId}`
+- Generate PNG dynamically, do not store on disk
+- QR code uniqueness: `branchId + tableId` (each table in each branch has unique QR)
+- When QR is scanned:
+  1. Frontend calls `/api/session/start` with branchId and tableId
+  2. Backend checks if active session exists for the table
+  3. If no active session, creates new session (sessionId = UUID)
+  4. If active session exists, returns existing session
+  5. Frontend uses sessionId for all order operations
+- Session lifecycle:
+  - Created when first customer scans QR
+  - Active while orders are being processed
+  - Closed when payment is completed (status = COMPLETED)
+  - New session created automatically for next customer group
+
+**Order Workflow Summary:**
+1. Customer scans QR code → Session created/joined
+2. Customer places order → Status: ORDERED (can modify)
+3. Kitchen accepts order → Status: PREPARING (customer locked out)
+4. Kitchen finishes → Status: PREPARED_WAITING (waiter notified)
+5. Waiter serves meal → Status: SERVED
+6. Customer pays → Status: COMPLETED → Session closed
+
+Deliver the **complete backend project** with folder structure, all files, ready to run, fully adhering to **SOLID principles, clean architecture, JWT auth, QR generation, Firebase real-time updates, and testable via Postman**.

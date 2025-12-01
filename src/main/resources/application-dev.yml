@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: Plateful
+
+server:
+  port: 8080
+
+# JWT Configuration (dev profile)
+# Secret will be auto-extended if too short (< 32 chars) with warning logged
+jwt:
+  secret: ${JWT_SECRET:dev-secret-change-me}
+  expiration: ${JWT_EXPIRATION:86400000} # 24 hours
+
+logging:
+  level:
+    com.Plateful.Plateful: DEBUG
+    org.springframework.security: DEBUG
+
+firebase:
+  credentials:
+    path: classpath:platefulmenyu-firebase-adminsdk-fbsvc-0a79aaf370.json
+  database:
+    url: https://platefulmenyu-default-rtdb.europe-west1.firebasedatabase.app
+  enabled: true
+
+app:
+  seed:
+    enabled: true
+  kds:
+    cookie:
+      secure: false
+  cors:
+    allowed-origins:
+      - http://localhost:3000
+
+

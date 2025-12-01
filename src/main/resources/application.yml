@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: Plateful
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+  
+server:
+  port: 8080
+
+# JWT Configuration
+# For production, set JWT_SECRET environment variable to at least 32 characters
+# Example: export JWT_SECRET=$(openssl rand -base64 32)
+jwt:
+  secret: ${JWT_SECRET:dev-secret-change-me}
+  expiration: ${JWT_EXPIRATION:86400000} # 24 hours in milliseconds
+
+logging:
+  level:
+    com.Plateful.Plateful: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.http.converter: DEBUG
+    org.springframework.security: INFO
+    # Uncomment below for Spring Security DEBUG logging
+    # org.springframework.security: DEBUG
+
+app:
+  kds:
+    cookie:
+      secure: false  # Set to false for localhost (HTTP). Set to true for production (HTTPS)
+  cors:
+    allowed-origins:
+      - http://localhost:3000
+
+

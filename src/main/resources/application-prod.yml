@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: Plateful
+
+server:
+  port: ${PORT:8080}
+
+logging:
+  level:
+    com.Plateful.Plateful: INFO
+    org.springframework.security: WARN
+
+firebase:
+  credentials:
+    path: ${FIREBASE_CREDENTIALS_PATH:classpath:platefulmenyu-firebase-adminsdk-fbsvc-0a79aaf370.json}
+  database:
+    url: ${FIREBASE_DB_URL:https://platefulmenyu-default-rtdb.europe-west1.firebasedatabase.app}
+  enabled: ${FIREBASE_ENABLED:true}
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION_MS:3600000}
+
+app:
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
+
+

@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: Plateful-test
+
+firebase:
+  enabled: false
+
+app:
+  seed:
+    enabled: false
+
+

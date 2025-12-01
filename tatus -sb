@@ -1,0 +1,40 @@
+[1mdiff --git a/src/main/java/com/Plateful/Plateful/modules/waiter/web/WaiterWebController.java b/src/main/java/com/Plateful/Plateful/modules/waiter/web/WaiterWebController.java[m
+[1mindex 934e179..ad4beb0 100644[m
+[1m--- a/src/main/java/com/Plateful/Plateful/modules/waiter/web/WaiterWebController.java[m
+[1m+++ b/src/main/java/com/Plateful/Plateful/modules/waiter/web/WaiterWebController.java[m
+[36m@@ -26,7 +26,7 @@[m [mpublic class WaiterWebController {[m
+     private UserApplicationService userService;[m
+ [m
+     @PostMapping("/branches/{branchId}/waiters")[m
+[31m-    @PreAuthorize("hasRole('ADMIN') and @security.branchPermission(#branchId)")[m
+[32m+[m[32m    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN') and @security.branchPermission(#branchId)")[m
+     public ResponseEntity<UserDTO> createWaiter(@PathVariable Long branchId, @Valid @RequestBody CreateUserRequest request) {[m
+         // Ensure the waiter is created for this branch[m
+         request.setBranchId(branchId);[m
+[36m@@ -39,7 +39,7 @@[m [mpublic class WaiterWebController {[m
+     }[m
+ [m
+     @GetMapping("/branches/{branchId}/waiters")[m
+[31m-    @PreAuthorize("hasRole('ADMIN') and @security.branchPermission(#branchId)")[m
+[32m+[m[32m    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN') and @security.branchPermission(#branchId)")[m
+     public ResponseEntity<List<UserDTO>> listWaiters(@PathVariable Long branchId) {[m
+         String role = RequestContext.getRole();[m
+         Long restId = RequestContext.getRestaurantId();[m
+[36m@@ -47,7 +47,7 @@[m [mpublic class WaiterWebController {[m
+     }[m
+ [m
+     @PutMapping("/waiters/{waiterId}")[m
+[31m-    @PreAuthorize("hasRole('ADMIN')")[m
+[32m+[m[32m    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")[m
+     public ResponseEntity<UserDTO> updateWaiter(@PathVariable String waiterId, @RequestBody UpdateUserRequest request) {[m
+         // waiterId is actually username[m
+         String role = RequestContext.getRole();[m
+[36m@@ -56,7 +56,7 @@[m [mpublic class WaiterWebController {[m
+     }[m
+ [m
+     @DeleteMapping("/waiters/{waiterId}")[m
+[31m-    @PreAuthorize("hasRole('ADMIN')")[m
+[32m+[m[32m    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")[m
+     public ResponseEntity<Void> deleteWaiter(@PathVariable String waiterId) {[m
+         // waiterId is actually username[m
+         String role = RequestContext.getRole();[m
